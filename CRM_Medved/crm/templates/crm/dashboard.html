@@ -1,0 +1,450 @@
+{% load static %}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Медведь CRM</title>
+  <link rel="icon" type="image/png" href="{% static 'crm/favicon.png' %}">
+  <link rel="stylesheet" href="{% static 'crm/styles.css' %}?v=2">
+  {{ client_lookup|json_script:"client-lookup-data" }}
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark"><img src="{% static 'crm/logo.png' %}" alt=""></div>
+      <div>
+        <span>Барбершоп</span>
+        <strong>Медведь</strong>
+      </div>
+    </div>
+    <nav class="nav">
+      <a href="/?tab=overview#tabs" class="{% if active_tab == 'overview' %}active{% endif %}">Дашборд</a>
+      <a href="/?tab=appointments#tabs" class="{% if active_tab == 'appointments' %}active{% endif %}">Записи</a>
+      <a href="/?tab=clients#tabs" class="{% if active_tab == 'clients' %}active{% endif %}">Клиенты</a>
+      <a href="/?tab=team#tabs" class="{% if active_tab == 'team' %}active{% endif %}">Сотрудники</a>
+      <a href="/?tab=services#tabs" class="{% if active_tab == 'services' %}active{% endif %}">Услуги</a>
+      <a href="/?tab=finance#tabs" class="{% if active_tab == 'finance' %}active{% endif %}">Чеки</a>
+      <a href="/?tab=stock#tabs" class="{% if active_tab == 'stock' %}active{% endif %}">Материалы</a>
+      <a href="/?tab=expenses#tabs" class="{% if active_tab == 'expenses' %}active{% endif %}">Расходы</a>
+    </nav>
+    <div class="sidebar-card">
+      <span>Сегодня</span>
+      <strong>{{ today|date:"d E Y" }}</strong>
+      <p>Отказов за 7 дней: {{ refused_week }}</p>
+    </div>
+  </aside>
+
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Барбершоп «Медведь»</p>
+        <h1>{{ active_title }}</h1>
+      </div>
+      <div class="top-actions">
+        {% if active_tab == 'appointments' %}
+          <a href="/?tab=appointments&modal=appointment#modal" class="gold-button">Новая запись</a>
+        {% endif %}
+      </div>
+    </header>
+
+    {% if messages %}
+      <div class="messages">
+        {% for message in messages %}
+          <div class="message {{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <section class="kpi-grid">
+      <article class="kpi">
+        <span>Клиентская база</span>
+        <strong>{{ kpis.clients }}</strong>
+        <p>активных клиентов</p>
+      </article>
+      <article class="kpi accent">
+        <span>Пришли в этом месяце</span>
+        <strong>{{ kpis.completed }}</strong>
+        <p>завершенных визитов</p>
+      </article>
+      <article class="kpi">
+        <span>Выручка месяца</span>
+        <strong>{{ kpis.revenue|floatformat:0 }} ₽</strong>
+        <p>{{ kpis.receipts }} фискальных чеков</p>
+      </article>
+      <article class="kpi danger">
+        <span>Отказы и неявки</span>
+        <strong>{{ kpis.refused }}</strong>
+        <p>потерянных записей</p>
+      </article>
+    </section>
+
+    <section id="tabs" class="tab-system">
+      <input type="radio" id="tab-overview" name="crm-tabs" {% if active_tab == 'overview' %}checked{% endif %}>
+      <input type="radio" id="tab-appointments" name="crm-tabs" {% if active_tab == 'appointments' %}checked{% endif %}>
+      <input type="radio" id="tab-clients" name="crm-tabs" {% if active_tab == 'clients' %}checked{% endif %}>
+      <input type="radio" id="tab-team" name="crm-tabs" {% if active_tab == 'team' %}checked{% endif %}>
+      <input type="radio" id="tab-services" name="crm-tabs" {% if active_tab == 'services' %}checked{% endif %}>
+      <input type="radio" id="tab-finance" name="crm-tabs" {% if active_tab == 'finance' %}checked{% endif %}>
+      <input type="radio" id="tab-stock" name="crm-tabs" {% if active_tab == 'stock' %}checked{% endif %}>
+      <input type="radio" id="tab-expenses" name="crm-tabs" {% if active_tab == 'expenses' %}checked{% endif %}>
+
+      <div class="tab-panels">
+        <section class="tab-panel panel-overview">
+          <div class="workspace">
+            <div class="panel wide">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Расписание</p>
+                  <h2>Записи на сегодня</h2>
+                </div>
+                <span class="pill">{{ appointments_today|length }} визитов</span>
+              </div>
+              <div class="timeline">
+                {% for appointment in appointments_today %}
+                  <article class="timeline-item">
+                    <time>{{ appointment.start_at|date:"H:i" }}</time>
+                    <div>
+                      <strong>{{ appointment.client.full_name }}</strong>
+                      <span>{{ appointment.service.title }} · {{ appointment.employee.full_name }}</span>
+                    </div>
+                    <em class="status status-{{ appointment.status }}">{{ appointment.get_status_display }}</em>
+                  </article>
+                {% empty %}
+                  <p class="empty">На сегодня записей нет.</p>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Ближайшие</p>
+                  <h2>Очередь записей</h2>
+                </div>
+              </div>
+              <div class="compact-list">
+                {% for appointment in upcoming %}
+                  <article>
+                    <strong>{{ appointment.start_at|date:"d.m H:i" }}</strong>
+                    <span>{{ appointment.client.full_name }}</span>
+                    <small>{{ appointment.service.title }}</small>
+                  </article>
+                {% empty %}
+                  <p class="empty">Ближайших записей нет.</p>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Барберы</p>
+                  <h2>Кого можно назначить</h2>
+                </div>
+              </div>
+              <div class="compact-list">
+                {% for barber in barbers %}
+                  <article>
+                    <strong>{{ barber.full_name }}</strong>
+                    <span>{{ barber.phone }}</span>
+                    <small>комиссия {{ barber.commission_percent }}%</small>
+                  </article>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel panel-appointments">
+          <div class="panel table-panel">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">Запись клиентов</p>
+                <h2>Календарь CRM</h2>
+              </div>
+              <a href="/?tab=appointments&modal=appointment#modal" class="gold-button">Добавить запись</a>
+            </div>
+            <div class="table-list">
+              {% for appointment in appointments %}
+                <article>
+                  <div>
+                    <strong>{{ appointment.start_at|date:"d.m H:i" }} · {{ appointment.client.full_name }}</strong>
+                    <span>{{ appointment.service.title }} · {{ appointment.employee.full_name }} · {{ appointment.service.price|floatformat:0 }} ₽</span>
+                  </div>
+                  <em class="status status-{{ appointment.status }}">{{ appointment.get_status_display }}</em>
+                  <div class="row-actions">
+                    {% if appointment.status == 'completed' and not appointment.is_paid %}
+                      <a class="pay-action" href="/?tab=appointments&pay_appointment={{ appointment.pk }}#modal">Принять оплату</a>
+                    {% endif %}
+                    <a href="/?tab=appointments&edit_appointment={{ appointment.pk }}#modal">Изменить</a>
+                    <form method="post">{% csrf_token %}<input type="hidden" name="entity" value="appointment"><input type="hidden" name="action" value="delete"><input type="hidden" name="pk" value="{{ appointment.pk }}"><button type="submit">Удалить</button></form>
+                  </div>
+                </article>
+              {% endfor %}
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel panel-clients">
+          <div class="crud-layout">
+            <div class="panel">
+              <div class="panel-head"><div><p class="eyebrow">Клиентская база</p><h2>{% if forms.client.instance.pk %}Редактировать клиента{% else %}Добавить клиента{% endif %}</h2></div></div>
+              <form method="post" class="crud-form">
+                {% csrf_token %}
+                <input type="hidden" name="entity" value="client">
+                <input type="hidden" name="action" value="save">
+                {% if forms.client.instance.pk %}<input type="hidden" name="pk" value="{{ forms.client.instance.pk }}">{% endif %}
+                <div class="form-grid">{% for field in forms.client %}<label><span>{{ field.label }}</span>{{ field }}{{ field.errors }}</label>{% endfor %}</div>
+                <div class="form-actions"><button class="gold-button" type="submit">Сохранить</button>{% if forms.client.instance.pk %}<a class="ghost-button" href="/?tab=clients#tabs">Отмена</a>{% endif %}</div>
+              </form>
+            </div>
+            <div class="panel table-panel">
+              <div class="panel-head"><div><p class="eyebrow">CRM</p><h2>Клиенты</h2></div></div>
+              <div class="table-list">
+                {% for client in clients %}
+                  <article>
+                    <div class="avatar">{{ client.full_name|first }}</div>
+                    <div><strong>{{ client.full_name }}</strong><span>{{ client.phone }} · {{ client.visits_count }} визитов · {{ client.total_spent|floatformat:0 }} ₽</span></div>
+                    <div class="row-actions"><a href="/?tab=clients&edit_client={{ client.pk }}#tabs">Изменить</a><form method="post">{% csrf_token %}<input type="hidden" name="entity" value="client"><input type="hidden" name="action" value="delete"><input type="hidden" name="pk" value="{{ client.pk }}"><button type="submit">Удалить</button></form></div>
+                  </article>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel panel-team">
+          <div class="crud-layout">
+            <div class="panel">
+              <div class="panel-head"><div><p class="eyebrow">Команда</p><h2>{% if forms.employee.instance.pk %}Редактировать сотрудника{% else %}Добавить сотрудника{% endif %}</h2></div></div>
+              <form method="post" class="crud-form">
+                {% csrf_token %}
+                <input type="hidden" name="entity" value="employee">
+                <input type="hidden" name="action" value="save">
+                {% if forms.employee.instance.pk %}<input type="hidden" name="pk" value="{{ forms.employee.instance.pk }}">{% endif %}
+                <div class="form-grid">{% for field in forms.employee %}<label><span>{{ field.label }}</span>{{ field }}{{ field.errors }}</label>{% endfor %}</div>
+                <div class="form-actions"><button class="gold-button" type="submit">Сохранить</button>{% if forms.employee.instance.pk %}<a class="ghost-button" href="/?tab=team#tabs">Отмена</a>{% endif %}</div>
+              </form>
+            </div>
+            <div class="panel table-panel">
+              <div class="panel-head"><div><p class="eyebrow">Сотрудники</p><h2>Штат и KPI</h2></div></div>
+              <div class="table-list">
+                {% for employee in employees_all %}
+                  <article>
+                    <div><strong>{{ employee.full_name }}</strong><span>{{ employee.get_role_display }} · комиссия {{ employee.commission_percent }}% · {% if employee.active %}активен{% else %}неактивен{% endif %}</span></div>
+                    <div class="row-actions"><a href="/?tab=team&edit_employee={{ employee.pk }}#tabs">Изменить</a><form method="post">{% csrf_token %}<input type="hidden" name="entity" value="employee"><input type="hidden" name="action" value="delete"><input type="hidden" name="pk" value="{{ employee.pk }}"><button type="submit">Удалить</button></form></div>
+                  </article>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel panel-services">
+          <div class="crud-layout">
+            <div class="panel">
+              <div class="panel-head"><div><p class="eyebrow">Прайс</p><h2>{% if forms.service.instance.pk %}Редактировать услугу{% else %}Добавить услугу{% endif %}</h2></div></div>
+              <form method="post" class="crud-form">
+                {% csrf_token %}
+                <input type="hidden" name="entity" value="service">
+                <input type="hidden" name="action" value="save">
+                {% if forms.service.instance.pk %}<input type="hidden" name="pk" value="{{ forms.service.instance.pk }}">{% endif %}
+                <div class="form-grid">{% for field in forms.service %}<label><span>{{ field.label }}</span>{{ field }}{{ field.errors }}</label>{% endfor %}</div>
+                <div class="form-actions"><button class="gold-button" type="submit">Сохранить</button>{% if forms.service.instance.pk %}<a class="ghost-button" href="/?tab=services#tabs">Отмена</a>{% endif %}</div>
+              </form>
+            </div>
+            <div class="panel table-panel">
+              <div class="panel-head"><div><p class="eyebrow">Услуги</p><h2>Каталог услуг</h2></div></div>
+              <div class="table-list">
+                {% for service in services %}
+                  <article>
+                    <div><strong>{{ service.title }}</strong><span>{{ service.duration_minutes }} мин · {{ service.price|floatformat:0 }} ₽ · {% if service.active %}активна{% else %}скрыта{% endif %}</span></div>
+                    <div class="row-actions"><a href="/?tab=services&edit_service={{ service.pk }}#tabs">Изменить</a><form method="post">{% csrf_token %}<input type="hidden" name="entity" value="service"><input type="hidden" name="action" value="delete"><input type="hidden" name="pk" value="{{ service.pk }}"><button type="submit">Удалить</button></form></div>
+                  </article>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel panel-finance">
+          <div class="panel table-panel">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">Фискальные документы</p>
+                <h2>Чеки и возвраты</h2>
+              </div>
+            </div>
+            <div class="table-list">
+              {% for receipt in receipts %}
+                <article>
+                  <div>
+                    <strong>{{ receipt.number }} · {{ receipt.payment.appointment.client.full_name }}</strong>
+                    <span>{{ receipt.payment.appointment.service.title }} · {{ receipt.payment.amount|floatformat:0 }} ₽ · {{ receipt.payment.get_method_display }}</span>
+                  </div>
+                  <span>{{ receipt.issued_at|date:"d.m H:i" }}</span>
+                  <div class="row-actions">
+                    <a href="/?tab=finance&edit_payment={{ receipt.payment.pk }}#modal">Редактировать</a>
+                    <form method="post">{% csrf_token %}<input type="hidden" name="entity" value="payment"><input type="hidden" name="action" value="refund"><input type="hidden" name="pk" value="{{ receipt.payment.pk }}"><button type="submit">Вернуть деньги</button></form>
+                  </div>
+                </article>
+              {% empty %}
+                <p class="empty">Чеков пока нет. Принять оплату можно из строки завершенной записи.</p>
+              {% endfor %}
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel panel-stock">
+          <div class="crud-layout">
+            <div class="panel">
+              <div class="panel-head"><div><p class="eyebrow">Склад</p><h2>{% if forms.material.instance.pk %}Редактировать материал{% else %}Добавить материал{% endif %}</h2></div></div>
+              <form method="post" class="crud-form">
+                {% csrf_token %}
+                <input type="hidden" name="entity" value="material">
+                <input type="hidden" name="action" value="save">
+                {% if forms.material.instance.pk %}<input type="hidden" name="pk" value="{{ forms.material.instance.pk }}">{% endif %}
+                <div class="form-grid">{% for field in forms.material %}<label><span>{{ field.label }}</span>{{ field }}{{ field.errors }}</label>{% endfor %}</div>
+                <div class="form-actions"><button class="gold-button" type="submit">Сохранить</button>{% if forms.material.instance.pk %}<a class="ghost-button" href="/?tab=stock#tabs">Отмена</a>{% endif %}</div>
+              </form>
+            </div>
+            <div class="panel table-panel">
+              <div class="panel-head"><div><p class="eyebrow">Материалы</p><h2>Складские остатки</h2></div><span class="pill">Списано на {{ kpis.material_writeoffs|floatformat:0 }} ₽</span></div>
+              <div class="table-list">
+                {% for material in materials %}
+                  <article class="{% if material.is_low %}low{% endif %}">
+                    <div><strong>{{ material.title }}</strong><span>{{ material.stock|floatformat:1 }} {{ material.unit }} · мин. {{ material.minimum_stock|floatformat:1 }} · {{ material.unit_cost|floatformat:0 }} ₽</span></div>
+                    <div class="row-actions"><a href="/?tab=stock&edit_material={{ material.pk }}#tabs">Изменить</a><form method="post">{% csrf_token %}<input type="hidden" name="entity" value="material"><input type="hidden" name="action" value="delete"><input type="hidden" name="pk" value="{{ material.pk }}"><button type="submit">Удалить</button></form></div>
+                  </article>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab-panel panel-expenses">
+          <div class="crud-layout">
+            <div class="panel">
+              <div class="panel-head"><div><p class="eyebrow">Расход</p><h2>{% if forms.expense.instance.pk %}Редактировать списание{% else %}Списать материал{% endif %}</h2></div></div>
+              <form method="post" class="crud-form">
+                {% csrf_token %}
+                <input type="hidden" name="entity" value="expense">
+                <input type="hidden" name="action" value="save">
+                {% if forms.expense.instance.pk %}<input type="hidden" name="pk" value="{{ forms.expense.instance.pk }}">{% endif %}
+                <div class="form-grid">{% for field in forms.expense %}<label><span>{{ field.label }}</span>{{ field }}{{ field.errors }}</label>{% endfor %}</div>
+                <div class="form-actions"><button class="gold-button" type="submit">Списать</button>{% if forms.expense.instance.pk %}<a class="ghost-button" href="/?tab=expenses#tabs">Отмена</a>{% endif %}</div>
+              </form>
+            </div>
+            <div class="panel table-panel">
+              <div class="panel-head"><div><p class="eyebrow">История</p><h2>Расход материалов</h2></div></div>
+              <div class="table-list">
+                {% for expense in expenses %}
+                  <article>
+                    <div><strong>{{ expense.material.title }} · {{ expense.quantity|floatformat:2 }} {{ expense.material.unit }}</strong><span>{{ expense.appointment.client.full_name }} · {{ expense.used_at|date:"d.m H:i" }}</span></div>
+                    <div class="row-actions"><a href="/?tab=expenses&edit_expense={{ expense.pk }}#tabs">Изменить</a><form method="post">{% csrf_token %}<input type="hidden" name="entity" value="expense"><input type="hidden" name="action" value="delete"><input type="hidden" name="pk" value="{{ expense.pk }}"><button type="submit">Удалить</button></form></div>
+                  </article>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    {% if modal_entity == 'appointment' %}
+      <div id="modal" class="modal-backdrop">
+        <section class="modal">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Запись клиента</p>
+              <h2>{% if forms.appointment.instance.pk %}Редактировать запись{% else %}Добавить запись{% endif %}</h2>
+            </div>
+            <a class="modal-close" href="/?tab=appointments#tabs">Закрыть</a>
+          </div>
+          <form method="post" class="crud-form">
+            {% csrf_token %}
+            <input type="hidden" name="entity" value="appointment">
+            <input type="hidden" name="action" value="save">
+            {% if forms.appointment.instance.pk %}<input type="hidden" name="pk" value="{{ forms.appointment.instance.pk }}">{% endif %}
+            <div class="form-note">Выберите клиента из базы или переключитесь на нового клиента.</div>
+            {{ forms.appointment.non_field_errors }}
+            <div class="form-grid">
+              <div class="client-mode">
+                <span>{{ forms.appointment.client_mode.label }}</span>
+                {{ forms.appointment.client_mode }}
+                {{ forms.appointment.client_mode.errors }}
+              </div>
+              {{ forms.appointment.client }}
+              <label class="existing-client-field">
+                <span>{{ forms.appointment.existing_client_phone.label }}</span>
+                {{ forms.appointment.existing_client_phone }}
+                {{ forms.appointment.existing_client_phone.errors }}
+              </label>
+              <label class="existing-client-field">
+                <span>ФИО клиента</span>
+                <input type="text" id="existing-client-name" class="control" value="{{ forms.appointment.instance.client.full_name|default:'' }}" readonly>
+              </label>
+              <label class="new-client-field">
+                <span>{{ forms.appointment.new_client_full_name.label }}</span>
+                {{ forms.appointment.new_client_full_name }}
+                {{ forms.appointment.new_client_full_name.errors }}
+              </label>
+              <label class="new-client-field">
+                <span>{{ forms.appointment.new_client_phone.label }}</span>
+                {{ forms.appointment.new_client_phone }}
+                {{ forms.appointment.new_client_phone.errors }}
+              </label>
+              <label><span>{{ forms.appointment.employee.label }}</span>{{ forms.appointment.employee }}{{ forms.appointment.employee.errors }}</label>
+              <label><span>{{ forms.appointment.service.label }}</span>{{ forms.appointment.service }}{{ forms.appointment.service.errors }}</label>
+              <label><span>{{ forms.appointment.start_at.label }}</span>{{ forms.appointment.start_at }}{{ forms.appointment.start_at.errors }}</label>
+              <label><span>{{ forms.appointment.status.label }}</span>{{ forms.appointment.status }}{{ forms.appointment.status.errors }}</label>
+              <label><span>{{ forms.appointment.comment.label }}</span>{{ forms.appointment.comment }}{{ forms.appointment.comment.errors }}</label>
+            </div>
+            <div class="form-actions">
+              <button class="gold-button" type="submit">Сохранить</button>
+              <a class="ghost-button" href="/?tab=appointments#tabs">Отмена</a>
+            </div>
+          </form>
+        </section>
+      </div>
+    {% endif %}
+
+    {% if modal_entity == 'payment' %}
+      <div id="modal" class="modal-backdrop">
+        <section class="modal">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">{% if forms.payment.instance.pk %}Редактирование чека{% else %}Прием оплаты{% endif %}</p>
+              <h2>{% if forms.payment.instance.pk %}Чек {{ forms.payment.instance.receipt.number }}{% else %}Сформировать чек{% endif %}</h2>
+            </div>
+            <a class="modal-close" href="/?tab={{ active_tab }}#tabs">Закрыть</a>
+          </div>
+          {% if payment_source %}
+            <div class="receipt-preview">
+              <strong>{{ payment_source.client.full_name }}</strong>
+              <span>{{ payment_source.service.title }} · {{ payment_source.employee.full_name }} · {{ payment_source.service.price|floatformat:0 }} ₽</span>
+            </div>
+          {% endif %}
+          <form method="post" class="crud-form">
+            {% csrf_token %}
+            <input type="hidden" name="entity" value="payment">
+            <input type="hidden" name="action" value="save">
+            {% if forms.payment.instance.pk %}<input type="hidden" name="pk" value="{{ forms.payment.instance.pk }}">{% endif %}
+            <div class="form-grid">
+              {% for field in forms.payment %}
+                {% if field.is_hidden %}{{ field }}{% else %}<label><span>{{ field.label }}</span>{{ field }}{{ field.errors }}</label>{% endif %}
+              {% endfor %}
+            </div>
+            <div class="form-actions">
+              <button class="gold-button" type="submit">{% if forms.payment.instance.pk %}Сохранить чек{% else %}Принять оплату и создать чек{% endif %}</button>
+              <a class="ghost-button" href="/?tab={{ active_tab }}#tabs">Отмена</a>
+            </div>
+          </form>
+        </section>
+      </div>
+    {% endif %}
+  </main>
+  <script src="{% static 'crm/app.js' %}?v=2"></script>
+</body>
+</html>
